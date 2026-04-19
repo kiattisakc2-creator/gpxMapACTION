@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html class="light" lang="th">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>GPX ACTION | Kinetic Cartography</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "on-primary": "#ffffff","on-error": "#ffffff","surface-dim": "#d8d9e6",
+          "on-secondary-fixed": "#00174b","error": "#ba1a1a","tertiary-fixed-dim": "#ffb59c",
+          "surface-container-highest": "#e1e2ee","secondary-container": "#99b1fd",
+          "surface-container": "#ecedfa","surface-container-lowest": "#ffffff",
+          "inverse-surface": "#2e303a","on-tertiary-container": "#fff1ed",
+          "on-tertiary": "#ffffff","surface": "#faf8ff","tertiary-container": "#c84000",
+          "on-primary-container": "#f3f3ff","secondary": "#425ba1","background": "#faf8ff",
+          "outline-variant": "#c2c6d9","inverse-on-surface": "#eff0fd",
+          "on-surface-variant": "#424656","primary": "#004cca","on-primary-fixed-variant": "#003ea8",
+          "secondary-fixed-dim": "#b4c5ff","primary-container": "#0062ff",
+          "surface-container-high": "#e7e7f4","on-secondary": "#ffffff","outline": "#737687",
+          "surface-bright": "#faf8ff","primary-fixed-dim": "#b4c5ff",
+          "on-secondary-fixed-variant": "#294388","surface-tint": "#0053da",
+          "tertiary": "#9e3100","on-error-container": "#93000a","error-container": "#ffdad6",
+          "primary-fixed": "#dbe1ff","surface-container-low": "#f2f3ff",
+          "on-background": "#191b24","on-surface": "#191b24","on-tertiary-fixed": "#390c00",
+          "on-tertiary-fixed-variant": "#832700","inverse-primary": "#b4c5ff",
+          "on-secondary-container": "#274186","secondary-fixed": "#dbe1ff",
+          "tertiary-fixed": "#ffdbcf","on-primary-fixed": "#00174b","surface-variant": "#e1e2ee"
+        },
+        borderRadius: { "DEFAULT": "0.125rem","lg": "0.25rem","xl": "0.5rem","full": "0.75rem" },
+        fontFamily: { "headline": ["Space Grotesk"],"body": ["Inter"],"label": ["Inter"] }
+      },
+    },
+  }
+</script>
+<style>
+  .material-symbols-outlined {
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  }
+  .fill-icon { font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  .kinetic-gradient { background: linear-gradient(135deg, #004cca 0%, #0062ff 50%, #425ba1 100%); }
+  .glass-hud {
+    background: rgba(250, 248, 255, 0.75);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+  .track-line {
+    height: 3px;
+    background: linear-gradient(90deg, #004cca, #0062ff, #425ba1, #9e3100, #004cca);
+    background-size: 300% 100%;
+    animation: trackMove 4s linear infinite;
+    border-radius: 2px;
+  }
+  @keyframes trackMove {
+    0% { background-position: 0% 0%; }
+    100% { background-position: 300% 0%; }
+  }
+  .pulse-dot {
+    animation: pulseDot 2s ease-in-out infinite;
+  }
+  @keyframes pulseDot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  body { min-height: 100dvh; }
+  .hero-bg {
+    background: radial-gradient(ellipse at 70% 20%, rgba(0,76,202,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse at 10% 80%, rgba(66,91,161,0.06) 0%, transparent 50%);
+  }
+  .card-hover {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,76,202,0.12);
+  }
+</style>
+</head>
+<body class="bg-background text-on-background font-body selection:bg-primary-fixed-dim overflow-x-hidden hero-bg">
+
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 glass-hud flex justify-between items-center px-4 py-2.5 border-b border-outline-variant/30">
+  <div class="flex items-center gap-2">
+    <div class="w-7 h-7 kinetic-gradient rounded-lg flex items-center justify-center shadow-sm">
+      <span class="material-symbols-outlined text-white fill-icon text-sm">explore</span>
+    </div>
+    <h1 class="text-base font-black tracking-tighter text-primary font-headline uppercase">GPX ACTION</h1>
+  </div>
+  <div class="flex items-center gap-2">
+    <a href="map.html" class="flex items-center gap-1.5 px-3 py-1.5 bg-primary/10 rounded-full hover:bg-primary/20 transition-colors">
+      <span class="material-symbols-outlined text-primary text-sm fill-icon">map</span>
+      <span class="font-label text-xs font-semibold text-primary">Open Map</span>
+    </a>
+    <button class="w-8 h-8 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors">
+      <span class="material-symbols-outlined text-on-surface-variant text-lg">account_circle</span>
+    </button>
+  </div>
+</header>
+
+<main class="pt-16 pb-24 px-4 max-w-md mx-auto">
+
+  <!-- Animated Track Line -->
+  <div class="track-line mt-3 mb-5 mx-2 opacity-60"></div>
+
+  <!-- Hero Section -->
+  <section class="mb-6">
+    <div class="flex items-center gap-2 mb-3">
+      <div class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-primary/10 rounded-full">
+        <span class="material-symbols-outlined fill-icon text-primary pulse-dot" style="font-size:10px">satellite_alt</span>
+        <span class="font-headline text-[9px] font-bold uppercase tracking-[0.12em] text-primary">Telemetry Active</span>
+      </div>
+      <div class="inline-flex items-center gap-1 px-2.5 py-1 bg-surface-container rounded-full">
+        <span class="w-1.5 h-1.5 rounded-full bg-green-500 pulse-dot"></span>
+        <span class="font-label text-[9px] font-medium text-on-surface-variant uppercase tracking-wider">Live</span>
+      </div>
+    </div>
+
+    <h2 class="font-headline text-[2.1rem] font-black tracking-tighter text-on-background leading-[0.92] mb-3">
+      GPX Action<br/>Team <span class="text-primary">Photographer</span>
+    </h2>
+    <p class="text-on-surface-variant text-sm leading-relaxed mb-5 max-w-[90%]">
+      สร้างแผนที่ร่วมกัน อัพโหลด GPX แล้วแชร์ให้ทีมถ่ายภาพพร้อมพิกัด GPS แบบเรียลไทม์
+    </p>
+
+    <!-- Create Journey Card -->
+    <div class="bg-surface-container-lowest border border-outline-variant/40 rounded-xl p-4 shadow-sm mb-3">
+      <div class="flex items-center gap-2 mb-3">
+        <span class="material-symbols-outlined fill-icon text-primary text-lg">add_location_alt</span>
+        <span class="font-headline font-bold text-sm text-on-background">สร้าง Journey ใหม่</span>
+      </div>
+      <div class="relative mb-3">
+        <input class="w-full bg-surface-container-low border border-outline-variant/50 focus:border-primary focus:ring-1 focus:ring-primary/20 rounded-xl px-4 py-2.5 font-body text-sm placeholder:text-outline text-on-background transition-all outline-none"
+               placeholder="ชื่อแผนที่ เช่น Summit Push 2025" type="text"/>
+      </div>
+      <a href="map.html" class="block w-full kinetic-gradient text-on-primary font-headline font-bold uppercase tracking-widest py-3 rounded-xl shadow-md active:scale-[0.98] transition-transform text-sm text-center">
+        Start a New Journey
+      </a>
+    </div>
+
+    <!-- Share hint -->
+    <div class="flex items-start gap-3 p-3 bg-surface-container-low rounded-xl border border-outline-variant/30">
+      <span class="material-symbols-outlined fill-icon text-secondary text-lg mt-0.5">share</span>
+      <div>
+        <div class="font-label text-xs font-semibold text-on-background mb-0.5">แชร์ให้ทีม</div>
+        <p class="text-on-surface-variant text-[11px] leading-snug">หลังสร้างแผนที่แล้ว คัดลอกลิงก์แชร์ให้สมาชิกในทีมเปิดใช้งานพร้อมกัน</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Feature Bento Grid -->
+  <section class="mb-6">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-headline font-bold text-sm text-on-background uppercase tracking-wide">Features</h3>
+      <div class="h-px flex-1 ml-3 bg-outline-variant/40"></div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2.5">
+      <!-- Feature 1 - Full width -->
+      <div class="col-span-2 p-4 bg-primary/5 border border-primary/15 rounded-xl flex gap-3 items-start card-hover">
+        <div class="w-9 h-9 kinetic-gradient rounded-lg flex items-center justify-center flex-shrink-0 shadow-sm">
+          <span class="material-symbols-outlined fill-icon text-on-primary text-lg">add_a_photo</span>
+        </div>
+        <div>
+          <h4 class="font-headline font-bold text-sm mb-1 text-on-background">Sync Visuals</h4>
+          <p class="text-[11px] leading-snug text-on-surface-variant">Auto-timestamp photos to GPS track — ระบุตำแหน่งถ่ายภาพอัตโนมัติจาก EXIF metadata</p>
+        </div>
+      </div>
+
+      <!-- Feature 2 -->
+      <div class="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-xl card-hover">
+        <div class="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center mb-2">
+          <span class="material-symbols-outlined fill-icon text-primary text-base">route</span>
+        </div>
+        <h4 class="font-headline font-bold text-[10px] uppercase tracking-wider text-on-background mb-0.5">GPX Logic</h4>
+        <p class="text-[10px] text-on-surface-variant leading-snug">รองรับหลาย GPX track พร้อมกัน</p>
+      </div>
+
+      <!-- Feature 3 -->
+      <div class="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-xl card-hover">
+        <div class="w-8 h-8 bg-secondary/10 rounded-lg flex items-center justify-center mb-2">
+          <span class="material-symbols-outlined fill-icon text-secondary text-base">group</span>
+        </div>
+        <h4 class="font-headline font-bold text-[10px] uppercase tracking-wider text-on-background mb-0.5">Team Link</h4>
+        <p class="text-[10px] text-on-surface-variant leading-snug">แชร์ลิงก์ให้ทีมใช้งานร่วมกัน</p>
+      </div>
+
+      <!-- Feature 4 -->
+      <div class="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-xl card-hover">
+        <div class="w-8 h-8 bg-tertiary/10 rounded-lg flex items-center justify-center mb-2">
+          <span class="material-symbols-outlined fill-icon text-tertiary text-base">photo_library</span>
+        </div>
+        <h4 class="font-headline font-bold text-[10px] uppercase tracking-wider text-on-background mb-0.5">Album View</h4>
+        <p class="text-[10px] text-on-surface-variant leading-snug">คลัง gallery พร้อม lightbox</p>
+      </div>
+
+      <!-- Feature 5 -->
+      <div class="p-3.5 bg-surface-container-low border border-outline-variant/30 rounded-xl card-hover">
+        <div class="w-8 h-8 bg-primary/10 rounded-lg flex items-center justify-center mb-2">
+          <span class="material-symbols-outlined fill-icon text-primary text-base">my_location</span>
+        </div>
+        <h4 class="font-headline font-bold text-[10px] uppercase tracking-wider text-on-background mb-0.5">Live Locate</h4>
+        <p class="text-[10px] text-on-surface-variant leading-snug">ติดตามตำแหน่งปัจจุบัน GPS</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Section placeholder -->
+  <section>
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="font-headline font-bold text-sm text-on-background uppercase tracking-wide">Recent Journeys</h3>
+      <div class="h-px flex-1 ml-3 bg-outline-variant/40"></div>
+    </div>
+    <div class="flex flex-col items-center justify-center py-8 bg-surface-container-low rounded-xl border border-outline-variant/30 border-dashed">
+      <span class="material-symbols-outlined text-outline text-3xl mb-2">explore_off</span>
+      <p class="font-label text-xs text-outline text-center">ยังไม่มี Journey<br/>เริ่มสร้างอันแรกได้เลย</p>
+    </div>
+  </section>
+</main>
+
+<!-- Footer -->
+<footer class="py-5 flex flex-col items-center gap-2 px-6 border-t border-outline-variant/30 bg-surface-container-low/50">
+  <div class="font-headline font-bold text-xs text-primary uppercase tracking-widest">GPX ACTION TEAM</div>
+  <div class="flex gap-4">
+    <a class="font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors" href="#">Terms</a>
+    <a class="font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors" href="#">Privacy</a>
+    <a class="font-label text-[10px] text-on-surface-variant hover:text-primary transition-colors" href="#">Support</a>
+  </div>
+  <p class="font-label text-[10px] text-outline text-center">© 2025 GPX Action Team</p>
+</footer>
+
+<!-- Bottom Nav -->
+<nav class="fixed bottom-0 w-full z-50 glass-hud border-t border-outline-variant/20 flex justify-around items-center px-2 pb-5 pt-2 md:hidden">
+  <a class="flex flex-col items-center justify-center px-4 py-1.5 rounded-xl bg-primary text-on-primary" href="#">
+    <span class="material-symbols-outlined fill-icon text-xl">explore</span>
+    <span class="font-headline text-[8px] font-bold uppercase tracking-wider mt-0.5">Home</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1.5 hover:text-primary transition-all" href="map.html">
+    <span class="material-symbols-outlined text-xl">map</span>
+    <span class="font-headline text-[8px] font-bold uppercase tracking-wider mt-0.5">Map</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1.5 hover:text-primary transition-all" href="map.html">
+    <span class="material-symbols-outlined text-xl">photo_camera</span>
+    <span class="font-headline text-[8px] font-bold uppercase tracking-wider mt-0.5">Capture</span>
+  </a>
+  <a class="flex flex-col items-center justify-center text-on-surface-variant px-4 py-1.5 hover:text-primary transition-all" href="#">
+    <span class="material-symbols-outlined text-xl">person</span>
+    <span class="font-headline text-[8px] font-bold uppercase tracking-wider mt-0.5">Profile</span>
+  </a>
+</nav>
+
+<!-- Desktop Sidebar -->
+<div class="hidden md:flex fixed top-0 left-0 h-full w-16 glass-hud border-r border-outline-variant/20 flex-col items-center py-6 gap-6 z-50">
+  <div class="w-8 h-8 kinetic-gradient rounded-lg flex items-center justify-center shadow-sm">
+    <span class="material-symbols-outlined fill-icon text-white text-base">explore</span>
+  </div>
+  <div class="flex flex-col gap-3 flex-1 justify-center">
+    <a href="#" class="w-10 h-10 flex items-center justify-center rounded-xl bg-primary/10">
+      <span class="material-symbols-outlined fill-icon text-primary">home</span>
+    </a>
+    <a href="map.html" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-container transition-colors">
+      <span class="material-symbols-outlined text-outline">map</span>
+    </a>
+    <a href="map.html" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-container transition-colors">
+      <span class="material-symbols-outlined text-outline">photo_camera</span>
+    </a>
+  </div>
+  <a href="#" class="w-10 h-10 flex items-center justify-center rounded-xl hover:bg-surface-container transition-colors">
+    <span class="material-symbols-outlined text-outline">account_circle</span>
+  </a>
+</div>
+
+</body>
+</html>

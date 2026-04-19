@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html class="light" lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>GPX ACTION | Map Tracker</title>
+
+<!-- Leaflet -->
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet"/>
+<link href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css" rel="stylesheet"/>
+<link href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css" rel="stylesheet"/>
+
+<!-- Design System -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+<!-- Libs -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet-gpx/1.7.0/gpx.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exif-js"></script>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.3/dist/heic2any.min.js"></script>
+
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "on-primary":"#ffffff","on-error":"#ffffff","surface-dim":"#d8d9e6",
+          "on-secondary-fixed":"#00174b","error":"#ba1a1a","tertiary-fixed-dim":"#ffb59c",
+          "surface-container-highest":"#e1e2ee","secondary-container":"#99b1fd",
+          "surface-container":"#ecedfa","surface-container-lowest":"#ffffff",
+          "inverse-surface":"#2e303a","on-tertiary-container":"#fff1ed",
+          "on-tertiary":"#ffffff","surface":"#faf8ff","tertiary-container":"#c84000",
+          "on-primary-container":"#f3f3ff","secondary":"#425ba1","background":"#faf8ff",
+          "outline-variant":"#c2c6d9","inverse-on-surface":"#eff0fd",
+          "on-surface-variant":"#424656","primary":"#004cca","on-primary-fixed-variant":"#003ea8",
+          "secondary-fixed-dim":"#b4c5ff","primary-container":"#0062ff",
+          "surface-container-high":"#e7e7f4","on-secondary":"#ffffff","outline":"#737687",
+          "surface-bright":"#faf8ff","primary-fixed-dim":"#b4c5ff",
+          "on-secondary-fixed-variant":"#294388","surface-tint":"#0053da",
+          "tertiary":"#9e3100","on-error-container":"#93000a","error-container":"#ffdad6",
+          "primary-fixed":"#dbe1ff","surface-container-low":"#f2f3ff",
+          "on-background":"#191b24","on-surface":"#191b24","on-tertiary-fixed":"#390c00",
+          "on-tertiary-fixed-variant":"#832700","inverse-primary":"#b4c5ff",
+          "on-secondary-container":"#274186","secondary-fixed":"#dbe1ff",
+          "tertiary-fixed":"#ffdbcf","on-primary-fixed":"#00174b","surface-variant":"#e1e2ee"
+        },
+        borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},
+        fontFamily:{"headline":["Space Grotesk"],"body":["Inter"],"label":["Inter"]}
+      },
+    },
+  }
+</script>
+
+<style>
+  :root { --marker-size: 45px; }
+
+  .material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; }
+  .fill-icon { font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+  .kinetic-gradient { background: linear-gradient(135deg,#004cca 0%,#0062ff 50%,#425ba1 100%); }
+  .glass-hud {
+    background: rgba(250,248,255,0.88);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  body,html { margin:0; padding:0; height:100%; overflow:hidden; }
+  #map { width:100vw; height:100vh; z-index:1; }
+
+  /* Marker */
+  .photo-marker-wrapper { position:relative; width:45px; height:45px; }
+  .photo-marker {
+    width:var(--marker-size); height:var(--marker-size);
+    border-radius:50%; border:3px solid white;
+    box-shadow:0 4px 12px rgba(0,76,202,0.35);
+    background-size:cover; background-position:center;
+    position:absolute; top:50%; left:50%;
+    transform:translate(-50%,-50%); transition:0.2s; cursor:pointer;
+  }
+  .cluster-count {
+    position:absolute; top:-5px; right:-5px;
+    background:#004cca; color:white; border-radius:10px;
+    padding:2px 6px; font-size:10px; font-weight:bold;
+    border:2px solid white; z-index:2;
+    font-family:'Space Grotesk',sans-serif;
+  }
+
+  /* Leaflet */
+  .leaflet-control-zoom { border:none !important; box-shadow:0 4px 16px rgba(0,76,202,0.12) !important; border-radius:12px !important; overflow:hidden; }
+  .leaflet-control-zoom a { background:rgba(250,248,255,0.95) !important; backdrop-filter:blur(10px) !important; color:#004cca !important; border:none !important; border-bottom:1px solid rgba(194,198,217,0.4) !important; font-weight:700 !important; font-size:16px !important; }
+  .leaflet-control-zoom a:last-child { border-bottom:none !important; }
+  .leaflet-control-zoom a:hover { background:rgba(0,76,202,0.1) !important; }
+
+  input[type="file"] { display:none; }
+
+  /* Modal */
+  .modal { display:none; position:fixed; inset:0; background:#faf8ff; z-index:2000; flex-direction:column; }
+
+  /* Lightbox */
+  .lightbox { display:none; position:fixed; inset:0; background:rgba(25,27,36,0.97); z-index:3000; flex-direction:column; justify-content:center; align-items:center; }
+  #lightbox-img { max-width:94vw; max-height:68vh; object-fit:contain; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.5); }
+  .nav-btn { position:absolute; top:50%; transform:translateY(-50%); width:44px; height:44px; display:flex; justify-content:center; align-items:center; border-radius:50%; cursor:pointer; z-index:3003; background:rgba(255,255,255,0.12); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.15); transition:background 0.2s; }
+  .nav-btn:hover { background:rgba(255,255,255,0.2); }
+  .nav-left { left:12px; } .nav-right { right:12px; }
+
+  /* Toast */
+  .toast { position:fixed; bottom:130px; left:50%; transform:translateX(-50%); background:rgba(25,27,36,0.9); backdrop-filter:blur(12px); color:white; padding:9px 18px; border-radius:20px; font-family:'Inter',sans-serif; font-size:12px; font-weight:500; z-index:9999; opacity:0; transition:opacity 0.3s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+
+  /* Progress */
+  .progress-bar { height:4px; background:#e1e2ee; border-radius:2px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,#004cca,#0062ff); border-radius:2px; transition:width 0.2s ease; }
+
+  /* Album lazy-load skeleton */
+  .album-item { aspect-ratio:1; background-color:#e1e2ee; background-size:cover; background-position:center; cursor:pointer; transition:opacity 0.2s; position:relative; overflow:hidden; }
+  .album-item:hover { opacity:0.85; }
+  .album-item.no-gps::after { content:''; position:absolute; top:4px; right:4px; width:8px; height:8px; border-radius:50%; background:rgba(186,26,26,0.85); }
+
+  /* Upload queue badge */
+  .queue-badge { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; background:#004cca; color:white; border-radius:9px; font-size:9px; font-weight:700; font-family:'Space Grotesk',sans-serif; }
+
+  /* Shimmer animation for skeleton */
+  @keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+  .shimmer { background:linear-gradient(90deg,#e1e2ee 25%,#f2f3ff 50%,#e1e2ee 75%); background-size:200% 100%; animation:shimmer 1.5s infinite; }
+
+  /* No-GPS notice in album */
+  .no-gps-chip { position:absolute; top:4px; right:4px; background:rgba(186,26,26,0.8); color:white; font-size:8px; font-weight:700; padding:1px 4px; border-radius:4px; font-family:'Space Grotesk',sans-serif; line-height:1.4; }
+</style>
+</head>
+
+<body class="font-body bg-background">
+
+<div id="map"></div>
+<div class="toast" id="toast"></div>
+
+<!-- ─── HEADER ──────────────────────────────────────────────────────────── -->
+<header class="fixed top-0 w-full z-50 glass-hud border-b border-outline-variant/30 flex justify-between items-center px-4 py-2.5">
+  <div class="flex items-center gap-2">
+    <a href="index.html" class="w-7 h-7 flex items-center justify-center rounded-full hover:bg-surface-container transition-colors">
+      <span class="material-symbols-outlined text-on-surface-variant text-lg">arrow_back</span>
+    </a>
+    <div class="flex items-center gap-1.5">
+      <div class="w-6 h-6 kinetic-gradient rounded-md flex items-center justify-center shadow-sm">
+        <span class="material-symbols-outlined fill-icon text-white" style="font-size:13px">explore</span>
+      </div>
+      <h1 class="text-sm font-black tracking-tighter text-primary font-headline uppercase">GPX ACTION</h1>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <div class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 bg-surface-container-low rounded-full border border-outline-variant/40">
+      <span class="w-1.5 h-1.5 rounded-full bg-green-500" style="animation:pulse 2s infinite"></span>
+      <span class="font-label text-[9px] font-bold uppercase tracking-widest text-primary">Tracking</span>
+    </div>
+    <button onclick="locateMe()" class="w-8 h-8 flex items-center justify-center rounded-full bg-surface-container-low border border-outline-variant/40 hover:bg-primary/10 hover:border-primary/30 transition-all">
+      <span class="material-symbols-outlined fill-icon text-primary text-[18px]">my_location</span>
+    </button>
+    <button onclick="toggleMapStyle()" class="w-8 h-8 flex items-center justify-center rounded-full bg-surface-container-low border border-outline-variant/40 hover:bg-surface-container-high transition-all">
+      <span class="material-symbols-outlined text-on-surface-variant text-[18px]" id="map-style-icon">layers</span>
+    </button>
+  </div>
+</header>
+
+<!-- ─── BOTTOM PANEL ─────────────────────────────────────────────────────── -->
+<div class="fixed bottom-0 left-0 right-0 z-50 px-3 pb-3">
+  <div class="max-w-sm mx-auto">
+
+    <!-- Stats chips -->
+    <div class="flex gap-2 mb-2 justify-center flex-wrap">
+      <div id="stat-gpx" style="display:none" class="flex items-center gap-1.5 px-3 py-1 glass-hud rounded-full border border-outline-variant/30 shadow-sm">
+        <span class="material-symbols-outlined fill-icon text-primary" style="font-size:14px">route</span>
+        <span class="font-headline font-bold text-xs text-on-background" id="gpx-count-num">0</span>
+        <span class="font-label text-[9px] text-on-surface-variant uppercase tracking-wider">Tracks</span>
+      </div>
+      <div id="stat-photo" style="display:none" class="flex items-center gap-1.5 px-3 py-1 glass-hud rounded-full border border-outline-variant/30 shadow-sm">
+        <span class="material-symbols-outlined fill-icon text-primary" style="font-size:14px">photo_library</span>
+        <span class="font-headline font-bold text-xs text-on-background" id="photo-count-num">0</span>
+        <span class="font-label text-[9px] text-on-surface-variant uppercase tracking-wider">Photos</span>
+        <span id="no-gps-stat" style="display:none" class="font-label text-[9px] text-error uppercase tracking-wider ml-0.5">(<span id="no-gps-num">0</span> no GPS)</span>
+      </div>
+    </div>
+
+    <!-- Upload progress (hidden by default) -->
+    <div id="upload-progress-wrap" style="display:none" class="mb-2 glass-hud rounded-xl px-3 py-2 border border-outline-variant/30">
+      <div class="flex justify-between items-center mb-1.5">
+        <div class="flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-primary text-sm" style="animation:spin 1s linear infinite">sync</span>
+          <span class="font-label text-[10px] text-on-surface-variant" id="upload-label">กำลังประมวลผล...</span>
+        </div>
+        <span class="font-headline font-bold text-xs text-primary" id="upload-pct">0%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+      <div class="flex justify-between mt-1">
+        <span class="font-label text-[9px] text-on-surface-variant" id="upload-done-label">0 / 0 ภาพ</span>
+        <span class="font-label text-[9px] text-green-600 font-semibold" id="upload-gps-found">0 มี GPS</span>
+      </div>
+    </div>
+
+    <!-- Main Panel -->
+    <div class="glass-hud rounded-2xl border border-outline-variant/30 shadow-xl p-3">
+      <div class="grid grid-cols-4 gap-2 mb-3">
+
+        <!-- GPX Upload -->
+        <label for="gpx-input" class="flex flex-col items-center gap-1 p-2.5 bg-primary/8 border border-primary/20 rounded-xl cursor-pointer hover:bg-primary/15 active:scale-95 transition-all">
+          <span class="material-symbols-outlined fill-icon text-primary text-2xl">map</span>
+          <span class="font-headline font-bold text-[8px] uppercase tracking-wider text-primary">GPX</span>
+        </label>
+        <input type="file" id="gpx-input" accept=".gpx" multiple/>
+
+        <!-- Tracks List -->
+        <button onclick="openGpxList()" class="flex flex-col items-center gap-1 p-2.5 bg-surface-container rounded-xl hover:bg-surface-container-high active:scale-95 transition-all relative">
+          <span class="material-symbols-outlined text-on-surface-variant text-2xl">route</span>
+          <span class="font-headline font-bold text-[8px] uppercase tracking-wider text-on-surface-variant">Tracks</span>
+          <span id="gpx-badge" style="display:none" class="absolute -top-1 -right-1 queue-badge">0</span>
+        </button>
+
+        <!-- Photo Upload -->
+        <label for="photo-input" class="flex flex-col items-center gap-1 p-2.5 kinetic-gradient rounded-xl cursor-pointer shadow-md active:scale-95 transition-transform relative">
+          <span class="material-symbols-outlined fill-icon text-on-primary text-2xl">add_a_photo</span>
+          <span class="font-headline font-bold text-[8px] uppercase tracking-wider text-on-primary">Photo</span>
+          <!-- queue indicator -->
+          <span id="queue-indicator" style="display:none" class="absolute -top-1 -right-1 queue-badge bg-yellow-500">…</span>
+        </label>
+        <input type="file" id="photo-input" accept="image/*, image/heic" multiple/>
+
+        <!-- Album -->
+        <button onclick="openAlbum()" class="flex flex-col items-center gap-1 p-2.5 bg-surface-container rounded-xl hover:bg-surface-container-high active:scale-95 transition-all relative">
+          <span class="material-symbols-outlined fill-icon text-on-surface-variant text-2xl">photo_library</span>
+          <span class="font-headline font-bold text-[8px] uppercase tracking-wider text-on-surface-variant">Album</span>
+          <span id="photo-badge" style="display:none" class="absolute -top-1 -right-1 queue-badge">0</span>
+        </button>
+      </div>
+
+      <!-- Marker Slider -->
+      <div class="flex items-center gap-3 px-1">
+        <span class="material-symbols-outlined text-outline text-base">zoom_out</span>
+        <div class="flex-1">
+          <input type="range" id="marker-slider" min="20" max="90" value="45"
+            class="w-full h-1.5 rounded-full appearance-none cursor-pointer"
+            style="accent-color:#004cca; background:linear-gradient(to right,#004cca 0%,#004cca 36%,#e1e2ee 36%,#e1e2ee 100%)"/>
+        </div>
+        <span class="material-symbols-outlined text-outline text-base">zoom_in</span>
+        <span class="font-label text-[9px] text-on-surface-variant w-6 text-right" id="slider-val">45</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── GPX MODAL ─────────────────────────────────────────────────────────── -->
+<div id="gpx-modal" class="modal">
+  <div class="glass-hud border-b border-outline-variant/30 px-4 py-3 flex justify-between items-center flex-shrink-0">
+    <div class="flex items-center gap-2">
+      <div class="w-7 h-7 kinetic-gradient rounded-lg flex items-center justify-center">
+        <span class="material-symbols-outlined fill-icon text-on-primary text-sm">route</span>
+      </div>
+      <div>
+        <h3 class="font-headline font-bold text-sm text-on-background">GPX Tracks</h3>
+        <p class="font-label text-[10px] text-on-surface-variant" id="gpx-modal-subtitle">0 tracks loaded</p>
+      </div>
+    </div>
+    <button onclick="closeGpxList()" class="w-8 h-8 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-colors">
+      <span class="material-symbols-outlined text-on-surface-variant text-lg">close</span>
+    </button>
+  </div>
+  <div class="px-4 pt-3 pb-2 flex-shrink-0">
+    <label for="gpx-input-modal" class="flex items-center justify-center gap-2 w-full py-2.5 bg-primary/8 border border-primary/20 border-dashed rounded-xl cursor-pointer hover:bg-primary/15 transition-colors">
+      <span class="material-symbols-outlined fill-icon text-primary text-lg">add_circle</span>
+      <span class="font-label text-xs font-semibold text-primary">เพิ่มไฟล์ GPX</span>
+    </label>
+    <input type="file" id="gpx-input-modal" accept=".gpx" multiple/>
+  </div>
+  <div id="gpx-list" class="flex-1 overflow-y-auto px-4 py-2 space-y-2"></div>
+</div>
+
+<!-- ─── ALBUM MODAL ───────────────────────────────────────────────────────── -->
+<div id="album-modal" class="modal">
+  <div class="glass-hud border-b border-outline-variant/30 px-4 py-3 flex-shrink-0">
+    <div class="flex justify-between items-center mb-2">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 kinetic-gradient rounded-lg flex items-center justify-center">
+          <span class="material-symbols-outlined fill-icon text-on-primary text-sm">photo_library</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-background">ภาพถ่ายทั้งหมด</h3>
+          <p class="font-label text-[10px] text-on-surface-variant" id="album-subtitle">0 photos</p>
+        </div>
+      </div>
+      <button onclick="closeAlbum()" class="w-8 h-8 flex items-center justify-center rounded-full bg-surface-container hover:bg-surface-container-high transition-colors">
+        <span class="material-symbols-outlined text-on-surface-variant text-lg">close</span>
+      </button>
+    </div>
+    <!-- Filter tabs -->
+    <div class="flex gap-2">
+      <button id="tab-all" onclick="setAlbumFilter('all')" class="px-3 py-1 rounded-full font-label text-[10px] font-semibold bg-primary text-on-primary transition-colors">ทั้งหมด</button>
+      <button id="tab-gps" onclick="setAlbumFilter('gps')" class="px-3 py-1 rounded-full font-label text-[10px] font-semibold bg-surface-container text-on-surface-variant transition-colors">มี GPS</button>
+      <button id="tab-nogps" onclick="setAlbumFilter('nogps')" class="px-3 py-1 rounded-full font-label text-[10px] font-semibold bg-surface-container text-on-surface-variant transition-colors">ไม่มี GPS <span id="nogps-count-tab" class="ml-0.5 text-error"></span></button>
+    </div>
+  </div>
+  <!-- Grid -->
+  <div class="overflow-y-auto flex-1" id="album-scroll-container">
+    <div class="grid grid-cols-3 gap-0.5" id="album-grid"></div>
+    <!-- Sentinel for infinite scroll -->
+    <div id="album-sentinel" class="h-4"></div>
+    <!-- Loading more indicator -->
+    <div id="album-loading-more" style="display:none" class="flex justify-center py-4">
+      <span class="material-symbols-outlined text-primary text-xl" style="animation:spin 1s linear infinite">sync</span>
+    </div>
+  </div>
+</div>
+
+<!-- ─── LIGHTBOX ──────────────────────────────────────────────────────────── -->
+<div id="lightbox" class="lightbox">
+  <div class="absolute top-0 left-0 right-0 z-10 px-4 py-3 flex justify-between items-center" style="background:linear-gradient(to bottom,rgba(25,27,36,0.85),transparent)">
+    <button onclick="closeLightbox()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/20 transition-colors">
+      <span class="material-symbols-outlined text-white text-sm">arrow_back</span>
+      <span class="font-label text-xs font-medium text-white">Back</span>
+    </button>
+    <div class="px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-sm border border-white/20">
+      <span class="font-headline font-bold text-xs text-white" id="lightbox-counter">1 / 1</span>
+    </div>
+    <button id="delete-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-error/70 backdrop-blur-sm border border-error/30 hover:bg-error/90 transition-colors">
+      <span class="material-symbols-outlined text-white text-sm">delete</span>
+      <span class="font-label text-xs font-medium text-white">ลบ</span>
+    </button>
+  </div>
+
+  <div class="nav-btn nav-left" onclick="prevPhoto(event)">
+    <span class="material-symbols-outlined text-white text-xl">chevron_left</span>
+  </div>
+  <img id="lightbox-img" src="" alt=""/>
+  <div class="nav-btn nav-right" onclick="nextPhoto(event)">
+    <span class="material-symbols-outlined text-white text-xl">chevron_right</span>
+  </div>
+
+  <div class="absolute bottom-0 left-0 right-0 px-4 pb-8 pt-4 flex flex-col items-center gap-3" style="background:linear-gradient(to top,rgba(25,27,36,0.85),transparent)">
+    <div id="lightbox-meta" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15">
+      <span class="material-symbols-outlined fill-icon text-white/70 text-sm">location_on</span>
+      <span class="font-label text-[10px] text-white/70" id="lightbox-coords">—</span>
+    </div>
+    <a id="gmaps-link" href="#" target="_blank" class="flex items-center gap-2 px-5 py-2.5 bg-white/12 backdrop-blur-sm border border-white/20 rounded-full hover:bg-white/20 transition-colors" style="display:none">
+      <span class="material-symbols-outlined fill-icon text-white text-base">open_in_new</span>
+      <span class="font-headline font-bold text-xs text-white uppercase tracking-wider">View in Google Maps</span>
+    </a>
+  </div>
+</div>
+
+<style>
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+</style>
+
+<script>
+// ─── CONSTANTS ────────────────────────────────────────────────────────────────
+const BATCH_SIZE    = 5;    // photos processed in parallel per batch
+const THUMB_SIZE    = 160;  // px — thumbnail for markers & album grid
+const ALBUM_PAGE    = 60;   // items per "page" in album infinite scroll
+const trackColors   = ['#004cca','#0062ff','#425ba1','#9e3100','#00897b','#f4511e','#8e24aa'];
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let photoData        = [];   // { id, thumb, fullUrl, marker, lat, lng, name }
+let gpxFiles         = [];   // { id, name, layer, color }
+let currentPhotoIndex = -1;
+let albumFilter      = 'all';
+let albumRenderedTo  = 0;    // how many items currently rendered in album grid
+let isProcessing     = false;
+
+// ─── MAP SETUP ────────────────────────────────────────────────────────────────
+const mapLayers = {
+  street:    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap', maxZoom:19 }),
+  satellite: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution:'© Esri', maxZoom:18 })
+};
+const map = L.map('map', { zoomControl:false }).setView([13.7367, 100.5231], 6);
+mapLayers.street.addTo(map);
+L.control.zoom({ position:'topright' }).addTo(map);
+let currentMapStyle = 'street';
+
+function toggleMapStyle() {
+  if (currentMapStyle === 'street') {
+    map.removeLayer(mapLayers.street); mapLayers.satellite.addTo(map);
+    currentMapStyle = 'satellite';
+    document.getElementById('map-style-icon').textContent = 'map';
+    showToast('Satellite View');
+  } else {
+    map.removeLayer(mapLayers.satellite); mapLayers.street.addTo(map);
+    currentMapStyle = 'street';
+    document.getElementById('map-style-icon').textContent = 'layers';
+    showToast('Street Map View');
+  }
+}
+
+const markerCluster = L.markerClusterGroup({
+  showCoverageOnHover: false,
+  chunkedLoading: true,           // ← renders chunks to avoid UI freeze
+  chunkInterval: 20,
+  chunkDelay: 50,
+  iconCreateFunction(cluster) {
+    const last = cluster.getAllChildMarkers().at(-1).options.imgThumb;
+    return L.divIcon({
+      html: `<div class="photo-marker-wrapper"><div class="photo-marker" style="background-image:url('${last}')"></div><div class="cluster-count">${cluster.getChildCount()}</div></div>`,
+      className:'custom-cluster-icon', iconSize: L.point(45,45)
+    });
+  }
+});
+map.addLayer(markerCluster);
+
+// ─── UTILS ────────────────────────────────────────────────────────────────────
+function showToast(msg, duration = 2500) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), duration);
+}
+
+function convertToDecimal(coord, ref) {
+  const d = coord[0].numerator/coord[0].denominator;
+  const m = coord[1].numerator/coord[1].denominator;
+  const s = coord[2].numerator/coord[2].denominator;
+  const dec = d + m/60 + s/3600;
+  return (ref==='S'||ref==='W') ? -dec : dec;
+}
+
+/**
+ * Generate a thumbnail DataURL from a File using Canvas.
+ * Much smaller than full base64 — ~5–15 KB vs 2–8 MB per photo.
+ */
+function generateThumbnail(file, size = THUMB_SIZE) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      const ratio = Math.min(size / img.width, size / img.height, 1);
+      const w = Math.round(img.width  * ratio);
+      const h = Math.round(img.height * ratio);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(objUrl);
+      resolve(canvas.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(null); };
+    img.src = objUrl;
+  });
+}
+
+/**
+ * Read EXIF GPS from a File — returns { lat, lng } or null.
+ */
+function readExifGps(file) {
+  return new Promise((resolve) => {
+    EXIF.getData(file, function() {
+      const latRaw = EXIF.getTag(this, 'GPSLatitude');
+      const lonRaw = EXIF.getTag(this, 'GPSLongitude');
+      if (latRaw && lonRaw) {
+        resolve({
+          lat: convertToDecimal(latRaw, EXIF.getTag(this,'GPSLatitudeRef')),
+          lng: convertToDecimal(lonRaw, EXIF.getTag(this,'GPSLongitudeRef'))
+        });
+      } else {
+        resolve(null);
+      }
+    });
+  });
+}
+
+// ─── LOCATE ───────────────────────────────────────────────────────────────────
+function locateMe() {
+  if (!navigator.geolocation) { showToast('ไม่รองรับ GPS'); return; }
+  showToast('กำลังระบุตำแหน่ง...');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      map.flyTo([pos.coords.latitude, pos.coords.longitude], 16, { duration:1.5 });
+      L.circleMarker([pos.coords.latitude, pos.coords.longitude], {
+        radius:8, color:'#004cca', fillColor:'#0062ff', fillOpacity:0.85, weight:3
+      }).addTo(map);
+      showToast('พบตำแหน่งแล้ว');
+    },
+    () => showToast('ไม่สามารถระบุตำแหน่งได้')
+  );
+}
+
+// ─── SLIDER ───────────────────────────────────────────────────────────────────
+const slider = document.getElementById('marker-slider');
+slider.oninput = (e) => {
+  const v = +e.target.value;
+  document.documentElement.style.setProperty('--marker-size', v + 'px');
+  document.getElementById('slider-val').textContent = v;
+  const pct = ((v - 20) / 70) * 100;
+  e.target.style.background = `linear-gradient(to right,#004cca 0%,#004cca ${pct}%,#e1e2ee ${pct}%,#e1e2ee 100%)`;
+};
+
+// ─── GPX UPLOAD ───────────────────────────────────────────────────────────────
+function handleGpxFiles(files) {
+  Array.from(files).forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const color = trackColors[gpxFiles.length % trackColors.length];
+      const gpxLayer = new L.GPX(evt.target.result, {
+        async: true,
+        marker_options: { startIconUrl:null, endIconUrl:null, shadowUrl:null },
+        polyline_options: { color, opacity:0.9, weight:5 }
+      }).on('loaded', e => map.fitBounds(e.target.getBounds(), { padding:[40,40] })).addTo(map);
+      gpxFiles.push({ id: crypto.randomUUID(), name:file.name, layer:gpxLayer, color });
+      updateGpxUI();
+      showToast(`โหลด ${file.name}`);
+    };
+    reader.readAsText(file);
+  });
+}
+document.getElementById('gpx-input').onchange       = e => handleGpxFiles(e.target.files);
+document.getElementById('gpx-input-modal').onchange = e => handleGpxFiles(e.target.files);
+
+function updateGpxUI() {
+  const n = gpxFiles.length;
+  document.getElementById('gpx-count-num').textContent = n;
+  document.getElementById('gpx-modal-subtitle').textContent = `${n} track${n!==1?'s':''} loaded`;
+  document.getElementById('stat-gpx').style.display = n > 0 ? 'flex' : 'none';
+  const badge = document.getElementById('gpx-badge');
+  badge.textContent = n;
+  badge.style.display = n > 0 ? 'flex' : 'none';
+
+  document.getElementById('gpx-list').innerHTML = gpxFiles.length === 0
+    ? `<div class="flex flex-col items-center py-12 gap-2">
+        <span class="material-symbols-outlined text-4xl text-outline">route</span>
+        <p class="font-label text-sm text-outline">ยังไม่มี Track</p>
+       </div>`
+    : gpxFiles.map((g,i) => `
+      <div class="flex items-center gap-3 p-3 bg-surface-container-low border border-outline-variant/30 rounded-xl">
+        <div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${g.color}"></div>
+        <div class="flex-1 min-w-0">
+          <div class="font-label text-xs font-semibold text-on-background truncate">${g.name}</div>
+          <div class="font-label text-[9px] text-on-surface-variant uppercase tracking-wider">Track ${i+1}</div>
+        </div>
+        <button onclick="deleteGpx('${g.id}')" class="w-7 h-7 flex items-center justify-center rounded-full bg-error-container hover:bg-error/20 transition-colors flex-shrink-0">
+          <span class="material-symbols-outlined fill-icon text-error" style="font-size:15px">delete</span>
+        </button>
+      </div>`).join('');
+}
+
+window.deleteGpx = (id) => {
+  const idx = gpxFiles.findIndex(g => g.id===id);
+  if (idx > -1) { map.removeLayer(gpxFiles[idx].layer); gpxFiles.splice(idx,1); updateGpxUI(); showToast('ลบ Track แล้ว'); }
+};
+
+// ─── PHOTO UPLOAD ─────────────────────────────────────────────────────────────
+document.getElementById('photo-input').onchange = async (e) => {
+  if (isProcessing) { showToast('กรุณารอให้อัพโหลดชุดก่อนเสร็จก่อน ⏳'); return; }
+  await runUploadQueue(Array.from(e.target.files));
+  e.target.value = '';   // reset so same files can be selected again
+};
+
+async function runUploadQueue(files) {
+  isProcessing = true;
+  const total = files.length;
+  let done = 0, gpsFound = 0;
+
+  document.getElementById('upload-progress-wrap').style.display = 'block';
+  document.getElementById('queue-indicator').style.display = 'flex';
+  updateUploadUI(0, 0, total, 0);
+
+  // Convert HEIC first (sequential — heic2any is heavy)
+  const converted = [];
+  for (let i = 0; i < files.length; i++) {
+    let f = files[i];
+    if (f.name.toLowerCase().endsWith('.heic') || f.type === 'image/heic') {
+      try {
+        const result = await heic2any({ blob:f, toType:'image/jpeg', quality:0.7 });
+        // ✅ Fix: heic2any อาจ return Blob[] (multi-page HEIC) ให้เอาแค่รูปแรก
+        f = Array.isArray(result) ? result[0] : result;
+      } catch { /* skip broken HEIC */ }
+    }
+    converted.push(f);
+  }
+
+  // Process in batches for parallelism
+  for (let i = 0; i < converted.length; i += BATCH_SIZE) {
+    const batch = converted.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(batch.map((f, j) => processSinglePhoto(f, `${Date.now()}-${i+j}`)));
+    results.forEach(r => { if (r && r.hasGps) gpsFound++; });
+    done += batch.length;
+    updateUploadUI(Math.round((done/total)*100), done, total, gpsFound);
+    // Yield to browser to keep UI responsive
+    await new Promise(r => setTimeout(r, 0));
+  }
+
+  updateAlbumUI();
+  setTimeout(() => {
+    document.getElementById('upload-progress-wrap').style.display = 'none';
+    document.getElementById('queue-indicator').style.display = 'none';
+    document.getElementById('progress-fill').style.width = '0%';
+  }, 1200);
+
+  const noGps = total - gpsFound;
+  showToast(`เพิ่ม ${done} ภาพ · ${gpsFound} มี GPS${noGps > 0 ? ` · ${noGps} ไม่มี GPS` : ''}`, 3500);
+  isProcessing = false;
+}
+
+function updateUploadUI(pct, done, total, gpsFound) {
+  document.getElementById('upload-pct').textContent = pct + '%';
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('upload-label').textContent = `กำลังประมวลผล ${total} ภาพ...`;
+  document.getElementById('upload-done-label').textContent = `${done} / ${total} ภาพ`;
+  document.getElementById('upload-gps-found').textContent = `${gpsFound} มี GPS`;
+  document.getElementById('queue-indicator').textContent = total - done > 0 ? (total - done) : '✓';
+}
+
+async function processSinglePhoto(file, id) {
+  const [gps, thumb] = await Promise.all([
+    readExifGps(file),
+    generateThumbnail(file, THUMB_SIZE)
+  ]);
+
+  if (!thumb) return null;  // broken image — skip
+
+  const fullUrl = URL.createObjectURL(file);
+  let marker = null;
+
+  if (gps) {
+    const icon = L.divIcon({
+      html: `<div class="photo-marker-wrapper"><div class="photo-marker" style="background-image:url('${thumb}')" onclick="openLightbox('${id}')"></div></div>`,
+      className:'', iconSize:[45,45], iconAnchor:[22,22]
+    });
+    marker = L.marker([gps.lat, gps.lng], { icon, imgThumb: thumb });
+    markerCluster.addLayer(marker);
+  }
+
+  photoData.push({ id, thumb, fullUrl, marker, lat: gps?.lat ?? null, lng: gps?.lng ?? null, name: file.name });
+  return { hasGps: !!gps };
+}
+
+// ─── ALBUM UI ─────────────────────────────────────────────────────────────────
+let currentFilteredData = [];
+const ALBUM_PAGE_SIZE = 60;
+
+function setAlbumFilter(f) {
+  albumFilter = f;
+  // ✅ Fix: ใช้ classList.toggle แทน string.replace ที่ logic พัง
+  ['all','gps','nogps'].forEach(k => {
+    const btn = document.getElementById(`tab-${k}`);
+    const active = k === f;
+    btn.classList.toggle('bg-primary',        active);
+    btn.classList.toggle('text-on-primary',   active);
+    btn.classList.toggle('bg-surface-container',     !active);
+    btn.classList.toggle('text-on-surface-variant',  !active);
+  });
+  rebuildAlbumGrid();
+}
+
+function updateAlbumUI() {
+  const n         = photoData.length;
+  const noGpsCount = photoData.filter(p => !p.lat).length;
+
+  document.getElementById('photo-count-num').textContent = n;
+  document.getElementById('stat-photo').style.display = n > 0 ? 'flex' : 'none';
+
+  const noGpsStat = document.getElementById('no-gps-stat');
+  if (noGpsCount > 0) { noGpsStat.style.display='inline'; document.getElementById('no-gps-num').textContent = noGpsCount; }
+  else noGpsStat.style.display = 'none';
+
+  document.getElementById('nogps-count-tab').textContent = noGpsCount > 0 ? `(${noGpsCount})` : '';
+
+  const photoBadge = document.getElementById('photo-badge');
+  photoBadge.textContent = n;
+  photoBadge.style.display = n > 0 ? 'flex' : 'none';
+
+  document.getElementById('album-subtitle').textContent = `${n} photo${n!==1?'s':''}${noGpsCount>0?` · ${noGpsCount} no GPS`:''}`;
+  rebuildAlbumGrid();
+}
+
+function getFilteredData() {
+  if (albumFilter === 'gps')   return photoData.filter(p =>  p.lat);
+  if (albumFilter === 'nogps') return photoData.filter(p => !p.lat);
+  return photoData;
+}
+
+function rebuildAlbumGrid() {
+  currentFilteredData = getFilteredData();
+  albumRenderedTo = 0;
+  const grid = document.getElementById('album-grid');
+  grid.innerHTML = '';
+
+  if (currentFilteredData.length === 0) {
+    grid.innerHTML = `<div class="col-span-3 flex flex-col items-center justify-center py-16 gap-2">
+      <span class="material-symbols-outlined text-4xl text-outline">photo_library</span>
+      <p class="font-label text-sm text-outline">${albumFilter==='nogps'?'ไม่มีภาพที่ขาด GPS':'ยังไม่มีภาพ'}</p>
+    </div>`;
+    return;
+  }
+  renderAlbumChunk();
+}
+
+function renderAlbumChunk() {
+  const grid = document.getElementById('album-grid');
+  const end  = Math.min(albumRenderedTo + ALBUM_PAGE_SIZE, currentFilteredData.length);
+  const frag = document.createDocumentFragment();
+
+  for (let i = albumRenderedTo; i < end; i++) {
+    const p   = currentFilteredData[i];
+    const div = document.createElement('div');
+    div.className = 'album-item' + (p.lat ? '' : ' no-gps');
+    // ✅ Fix: set background ตรงๆ ไม่รอ IntersectionObserver (thumbnail เล็กแค่ ~10KB)
+    div.style.backgroundImage = `url('${p.thumb}')`;
+    if (!p.lat) {
+      const chip = document.createElement('div');
+      chip.className = 'no-gps-chip'; chip.textContent = 'NO GPS';
+      div.appendChild(chip);
+    }
+    div.onclick = () => showOnMap(p.id);
+    frag.appendChild(div);
+  }
+
+  grid.appendChild(frag);
+  albumRenderedTo = end;
+  setupSentinel();   // เหลือแค่ sentinel สำหรับ infinite scroll
+
+  document.getElementById('album-loading-more').style.display = 'none';
+}
+
+// ─── INFINITE SCROLL (Sentinel only — thumbnail lazy load removed, set directly) ──
+let sentinelObserver = null;
+
+function setupSentinel() {
+  if (sentinelObserver) sentinelObserver.disconnect();
+  if (albumRenderedTo < currentFilteredData.length) {
+    sentinelObserver = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && albumRenderedTo < currentFilteredData.length) {
+        document.getElementById('album-loading-more').style.display = 'flex';
+        setTimeout(renderAlbumChunk, 50);
+      }
+    }, { root: document.getElementById('album-scroll-container'), rootMargin:'200px' });
+    sentinelObserver.observe(document.getElementById('album-sentinel'));
+  }
+}
+
+// ─── SHOW ON MAP ──────────────────────────────────────────────────────────────
+window.showOnMap = (id) => {
+  const photo = photoData.find(p => p.id === id);
+  if (!photo) return;
+  closeAlbum();
+  if (photo.lat) {
+    map.setView([photo.lat, photo.lng], 18, { animate:true });
+    setTimeout(() => openLightbox(id), 500);
+  } else {
+    openLightbox(id);
+  }
+};
+
+// ─── MODALS ───────────────────────────────────────────────────────────────────
+function openAlbum() {
+  // แสดง modal ก่อน แล้วค่อย build grid — IntersectionObserver ต้องการ element ที่ visible
+  document.getElementById('album-modal').style.display = 'flex';
+  updateAlbumUI();
+}
+function closeAlbum()   { document.getElementById('album-modal').style.display='none'; }
+function openGpxList()  { document.getElementById('gpx-modal').style.display='flex'; }
+function closeGpxList() { document.getElementById('gpx-modal').style.display='none'; }
+
+// ─── LIGHTBOX ────────────────────────────────────────────────────────────────
+function openLightbox(id) {
+  const idx = photoData.findIndex(p => p.id === id);
+  if (idx < 0) return;
+  currentPhotoIndex = idx;
+  updateLightboxView();
+  document.getElementById('lightbox').style.display = 'flex';
+}
+
+function updateLightboxView() {
+  const photo = photoData[currentPhotoIndex];
+  if (!photo) return;
+
+  // Use ObjectURL for full-resolution display (no memory overhead)
+  document.getElementById('lightbox-img').src = photo.fullUrl;
+  document.getElementById('lightbox-counter').textContent = `${currentPhotoIndex + 1} / ${photoData.length}`;
+
+  if (photo.lat) {
+    document.getElementById('lightbox-coords').textContent = `${photo.lat.toFixed(5)}, ${photo.lng.toFixed(5)}`;
+    document.getElementById('gmaps-link').href = `https://www.google.com/maps?q=${photo.lat},${photo.lng}`;
+    document.getElementById('gmaps-link').style.display = 'flex';
+    document.getElementById('lightbox-meta').style.display = 'flex';
+  } else {
+    document.getElementById('lightbox-coords').textContent = 'ไม่พบ GPS ในภาพนี้';
+    document.getElementById('gmaps-link').style.display = 'none';
+    document.getElementById('lightbox-meta').style.display = 'flex';
+  }
+}
+
+window.nextPhoto = (e) => { if (e) e.stopPropagation(); if (currentPhotoIndex < photoData.length-1) { currentPhotoIndex++; updateLightboxView(); } };
+window.prevPhoto = (e) => { if (e) e.stopPropagation(); if (currentPhotoIndex > 0) { currentPhotoIndex--; updateLightboxView(); } };
+function closeLightbox() { document.getElementById('lightbox').style.display='none'; }
+
+document.getElementById('delete-btn').onclick = () => {
+  if (currentPhotoIndex < 0) return;
+  const photo = photoData[currentPhotoIndex];
+  if (photo.marker) markerCluster.removeLayer(photo.marker);
+  URL.revokeObjectURL(photo.fullUrl);   // free memory
+  photoData.splice(currentPhotoIndex, 1);
+  updateAlbumUI();
+  showToast('ลบภาพแล้ว');
+  if (photoData.length === 0) { closeLightbox(); return; }
+  if (currentPhotoIndex >= photoData.length) currentPhotoIndex = photoData.length - 1;
+  updateLightboxView();
+};
+
+// ─── SWIPE ────────────────────────────────────────────────────────────────────
+let touchstartX = 0;
+document.getElementById('lightbox').addEventListener('touchstart', e => touchstartX = e.changedTouches[0].screenX);
+document.getElementById('lightbox').addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].screenX - touchstartX;
+  if (dx < -40) nextPhoto(); else if (dx > 40) prevPhoto();
+});
+
+// ─── KEYBOARD ─────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (document.getElementById('lightbox').style.display === 'flex') {
+    if (e.key === 'ArrowRight') nextPhoto();
+    if (e.key === 'ArrowLeft')  prevPhoto();
+    if (e.key === 'Escape')     closeLightbox();
+  }
+  if (e.key === 'Escape') { closeAlbum(); closeGpxList(); }
+});
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+updateGpxUI();
+updateAlbumUI();
+</script>
+</body>
+</html>
