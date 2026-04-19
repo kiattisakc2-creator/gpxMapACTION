@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html class="light" lang="th">
+<head>
+  <meta charset="UTF-8"/>
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+  <title>GPX ACTION | Create Journey</title>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary":"#004cca","on-primary":"#ffffff","primary-container":"#0062ff","on-primary-container":"#f3f3ff",
+            "secondary":"#425ba1","on-secondary":"#ffffff","secondary-container":"#99b1fd","on-secondary-container":"#274186",
+            "tertiary":"#9e3100","on-tertiary":"#ffffff","tertiary-container":"#c84000","on-tertiary-container":"#fff1ed",
+            "error":"#ba1a1a","on-error":"#ffffff","error-container":"#ffdad6","on-error-container":"#93000a",
+            "background":"#faf8ff","on-background":"#191b24","surface":"#faf8ff","on-surface":"#191b24",
+            "surface-variant":"#e1e2ee","on-surface-variant":"#424656","outline":"#737687","outline-variant":"#c2c6d9"
+          },
+          fontFamily:{"headline":["Space Grotesk"],"body":["Inter"],"label":["Inter"]}
+        },
+      },
+    }
+  </script>
+
+  <style>
+    .material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; }
+    .fill-icon { font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24; }
+    .kinetic-gradient { background: linear-gradient(135deg,#004cca 0%,#0062ff 50%,#425ba1 100%); }
+    body,html { margin:0; padding:0; height:100%; }
+    .glass-card { background:rgba(250,248,255,0.88); backdrop-filter:blur(20px); border:1px solid rgba(194,198,217,0.3); }
+  </style>
+</head>
+<body class="bg-surface text-on-surface">
+
+  <!-- Header -->
+  <header class="kinetic-gradient text-white px-6 py-8 shadow-lg">
+    <h1 class="text-3xl font-bold font-headline">🗺️ GPX ACTION</h1>
+    <p class="text-sm opacity-90 mt-1">สร้างแผนที่ร่วมกัน อัพโหลด GPX และภาพ</p>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-2xl mx-auto px-6 py-8 pb-32">
+
+    <!-- Create New Journey Card -->
+    <div class="glass-card rounded-2xl p-8 mb-8 border border-outline-variant/30 shadow-lg">
+      <div class="flex items-start gap-4 mb-6">
+        <div class="text-4xl">📍</div>
+        <div class="flex-1">
+          <h2 class="text-2xl font-bold font-headline text-primary mb-2">เริ่มต้นการเดินทางใหม่</h2>
+          <p class="text-on-surface-variant text-sm">ตั้งชื่อ Map แล้วเริ่มการเดินทาง</p>
+        </div>
+      </div>
+
+      <!-- Journey Name Input -->
+      <div class="mb-4">
+        <label class="block text-sm font-semibold text-on-surface mb-2">ชื่อการเดินทาง</label>
+        <input
+          id="journeyNameInput"
+          type="text"
+          placeholder="เช่น Summit Push 2025, Bangkok Photography..."
+          class="w-full px-4 py-3 border border-outline-variant rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-on-surface"
+        />
+      </div>
+
+      <!-- Create Button -->
+      <button
+        onclick="createNewJourney()"
+        class="w-full bg-primary text-white py-3 rounded-full font-semibold hover:bg-primary-container transition-all shadow-md flex items-center justify-center gap-2"
+      >
+        <span class="material-symbols-outlined">add_location</span> สร้าง Journey
+      </button>
+    </div>
+
+    <!-- Recently Created Section -->
+    <div id="recentlyCreatedSection" class="hidden mb-8">
+      <h2 class="text-xl font-bold font-headline mb-4 text-primary">✨ เพิ่งสร้าง</h2>
+      <div id="recentlyCreatedList" class="space-y-3">
+      </div>
+    </div>
+
+    <!-- All Journeys Section -->
+    <div>
+      <h2 class="text-xl font-bold font-headline mb-4">📚 การเดินทางทั้งหมด</h2>
+      <div id="recentJourneys" class="space-y-3">
+        <div class="text-on-surface-variant text-center py-8">กำลังโหลด...</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Version Badge -->
+  <div class="fixed bottom-4 right-4 text-xs text-on-surface-variant bg-surface-variant/50 backdrop-blur-sm px-3 py-1 rounded-full border border-outline-variant/30">
+    GPX ACTION v2.0
+  </div>
+
+  <!-- Loading Modal -->
+  <div id="loadingModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-2xl p-8 text-center">
+      <div class="text-4xl animate-spin mb-4">⚙️</div>
+      <p class="font-semibold">กำลังสร้าง Journey...</p>
+    </div>
+  </div>
+
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.7.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.7.2/firebase-storage-compat.js"></script>
+
+  <script>
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBWK-Wv4M9tFD97pSEAd56FpMJVT3cERPI",
+      authDomain: "gpxmap-8383e.firebaseapp.com",
+      projectId: "gpxmap-8383e",
+      storageBucket: "gpxmap-8383e.firebasestorage.app",
+      messagingSenderId: "131223955654",
+      appId: "1:131223955654:web:6d347763be776868704fc7",
+      measurementId: "G-TWSEQZT5KE"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    // Create new journey
+    window.createNewJourney = async function() {
+      const journeyName = document.getElementById("journeyNameInput").value.trim();
+
+      if (!journeyName) {
+        alert("กรุณาใส่ชื่อการเดินทาง");
+        return;
+      }
+
+      document.getElementById("loadingModal").classList.remove("hidden");
+
+      try {
+        const docRef = await db.collection("maps").add({
+          name: journeyName,
+          created: new Date(),
+          photos: [],
+          gpxFiles: []
+        });
+
+        console.log("✅ Journey created:", docRef.id);
+
+        // Clear input
+        document.getElementById("journeyNameInput").value = "";
+
+        // Show in recently created section
+        addToRecentlyCreated(docRef.id, journeyName);
+
+        // Reload all journeys
+        loadRecentJourneys();
+
+        // Close modal
+        document.getElementById("loadingModal").classList.add("hidden");
+
+        alert("✅ สร้าง Journey สำเร็จ!");
+      } catch (error) {
+        console.error("❌ Error:", error);
+        alert("เกิดข้อผิดพลาด: " + error.message);
+        document.getElementById("loadingModal").classList.add("hidden");
+      }
+    };
+
+    // Add to recently created list
+    function addToRecentlyCreated(mapId, name) {
+      const section = document.getElementById("recentlyCreatedSection");
+      const list = document.getElementById("recentlyCreatedList");
+
+      section.classList.remove("hidden");
+
+      const mapUrl = `map-fb-v2.html?mapId=${mapId}`;
+      const card = `
+        <div class="glass-card rounded-xl p-4 border border-primary/30 flex items-center justify-between hover:shadow-md transition-all">
+          <div class="flex-1 cursor-pointer" onclick="window.location.href='${mapUrl}'">
+            <h3 class="font-semibold text-primary">${name}</h3>
+            <p class="text-xs text-on-surface-variant">📍 เพิ่งสร้าง</p>
+          </div>
+          <button
+            onclick="shareJourney('${mapUrl}', '${name}')"
+            class="text-primary hover:bg-primary/10 p-2 rounded-full transition-all ml-2"
+            title="Share"
+          >
+            <span class="material-symbols-outlined">share</span>
+          </button>
+        </div>
+      `;
+
+      list.innerHTML = card + list.innerHTML;
+    }
+
+    // Share journey
+    window.shareJourney = function(mapUrl, name) {
+      const fullUrl = window.location.origin + window.location.pathname.replace("index.html", "") + mapUrl;
+      navigator.clipboard.writeText(fullUrl);
+      alert(`✅ Link copied!\n\n"${name}"\n\n${fullUrl}`);
+    };
+
+    // Load recent journeys
+    async function loadRecentJourneys() {
+      try {
+        const snapshot = await db.collection("maps")
+          .orderBy("created", "desc")
+          .limit(10)
+          .get();
+
+        const container = document.getElementById("recentJourneys");
+
+        if (snapshot.empty) {
+          container.innerHTML = '<div class="text-on-surface-variant text-center py-8">ยังไม่มี Journey</div>';
+          return;
+        }
+
+        container.innerHTML = snapshot.docs.map(doc => {
+          const data = doc.data();
+          const date = data.created?.toDate?.().toLocaleDateString("th-TH") || "ไม่มีวันที่";
+          const mapUrl = `map-fb-v2.html?mapId=${doc.id}`;
+          return `
+            <div class="glass-card rounded-xl p-4 cursor-pointer hover:shadow-md transition-all border border-outline-variant/30 flex items-center justify-between" onclick="window.location.href='${mapUrl}'">
+              <div class="flex-1">
+                <h3 class="font-semibold text-primary">${data.name || "ไม่มีชื่อ"}</h3>
+                <p class="text-sm text-on-surface-variant">📅 ${date}</p>
+                <p class="text-xs text-on-surface-variant mt-1">📷 ${data.photos?.length || 0} รูป | 🗺️ ${data.gpxFiles?.length || 0} ไฟล์</p>
+              </div>
+              <button
+                onclick="event.stopPropagation(); shareJourney('${mapUrl}', '${data.name || 'ไม่มีชื่อ'}')"
+                class="text-primary hover:bg-primary/10 p-2 rounded-full transition-all ml-2"
+                title="Share"
+              >
+                <span class="material-symbols-outlined">share</span>
+              </button>
+            </div>
+          `;
+        }).join("");
+      } catch (error) {
+        console.error("❌ Error loading journeys:", error);
+        const container = document.getElementById("recentJourneys");
+        container.innerHTML = '<div class="text-red-500">Error: ' + error.message + '</div>';
+      }
+    }
+
+    // Load on page load
+    window.addEventListener("load", () => {
+      loadRecentJourneys();
+    });
+  </script>
+
+</body>
+</html>
